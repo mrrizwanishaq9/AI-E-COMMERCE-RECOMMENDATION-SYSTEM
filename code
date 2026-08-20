@@ -1,0 +1,301 @@
+# ================================================================
+# 🛒 AI E-COMMERCE RECOMMENDATION SYSTEM
+# Google Colab — Single Cell
+# ================================================================
+
+!pip -q install pandas scikit-learn ipywidgets
+
+import pandas as pd
+import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+from IPython.display import display, clear_output
+import ipywidgets as widgets
+
+print("=" * 65)
+print("🛒 AI E-COMMERCE RECOMMENDATION SYSTEM")
+print("=" * 65)
+
+# ---------------------------------------------------------------
+# 1. PRODUCT DATABASE
+# ---------------------------------------------------------------
+
+products = pd.DataFrame([
+    [1, "Python Programming Course", "Education", 4999, 4.8,
+     "python programming coding software development AI"],
+    [2, "Machine Learning Course", "Education", 5999, 4.9,
+     "machine learning AI data science python algorithms"],
+    [3, "AI Programming Book", "Books", 1899, 4.7,
+     "artificial intelligence AI machine learning python"],
+    [4, "Gaming Laptop", "Electronics", 185000, 4.6,
+     "gaming laptop computer GPU programming coding"],
+    [5, "Python Developer Laptop", "Electronics", 145000, 4.8,
+     "laptop python programming software development"],
+    [6, "Arduino Robotics Kit", "Robotics", 7999, 4.7,
+     "arduino robotics electronics programming sensors"],
+    [7, "Raspberry Pi 5", "Robotics", 24999, 4.8,
+     "raspberry pi robotics python programming electronics"],
+    [8, "AI Camera Module", "Electronics", 11999, 4.5,
+     "camera AI computer vision python robotics"],
+    [9, "Data Science Course", "Education", 5499, 4.8,
+     "data science pandas python statistics machine learning"],
+    [10, "Web Development Course", "Education", 3999, 4.6,
+     "HTML CSS JavaScript web development programming"],
+    [11, "Python Coding Keyboard", "Accessories", 5999, 4.5,
+     "keyboard coding programming computer developer"],
+    [12, "Wireless Mouse", "Accessories", 2999, 4.4,
+     "mouse computer laptop wireless accessories"],
+    [13, "Computer Vision Course", "Education", 6999, 4.9,
+     "computer vision OpenCV AI Python image processing"],
+    [14, "Deep Learning Course", "Education", 7499, 4.9,
+     "deep learning neural networks AI Python machine learning"],
+    [15, "Smart Robot Car", "Robotics", 8999, 4.6,
+     "robot car Arduino sensors programming robotics"],
+    [16, "Python Projects Book", "Books", 2299, 4.8,
+     "python projects coding programming beginners AI"],
+    [17, "AI Development Kit", "AI Hardware", 15999, 4.7,
+     "AI development hardware computer vision robotics"],
+    [18, "USB Microphone", "Accessories", 4999, 4.5,
+     "microphone voice assistant AI recording computer"],
+    [19, "Cloud Computing Course", "Education", 4999, 4.6,
+     "cloud computing AWS programming software development"],
+    [20, "Cybersecurity Course", "Education", 6499, 4.8,
+     "cybersecurity ethical hacking networks Python security"],
+], columns=[
+    "ID", "Product", "Category", "Price", "Rating", "Description"
+])
+
+# ---------------------------------------------------------------
+# 2. AI TEXT MODEL
+# ---------------------------------------------------------------
+
+vectorizer = TfidfVectorizer(
+    stop_words="english"
+)
+
+tfidf_matrix = vectorizer.fit_transform(
+    products["Description"]
+)
+
+similarity_matrix = cosine_similarity(
+    tfidf_matrix
+)
+
+# ---------------------------------------------------------------
+# 3. INTERESTS
+# ---------------------------------------------------------------
+
+interest_options = [
+    "Python",
+    "Artificial Intelligence",
+    "Machine Learning",
+    "Data Science",
+    "Robotics",
+    "Web Development",
+    "Computer Vision",
+    "Cybersecurity",
+    "Programming",
+    "Electronics"
+]
+
+interest_box = widgets.SelectMultiple(
+    options=interest_options,
+    description="Interests:",
+    rows=7,
+    layout=widgets.Layout(width="420px")
+)
+
+category_box = widgets.Dropdown(
+    options=["All"] + sorted(products["Category"].unique().tolist()),
+    description="Category:",
+    layout=widgets.Layout(width="420px")
+)
+
+budget_box = widgets.IntSlider(
+    value=10000,
+    min=1000,
+    max=200000,
+    step=1000,
+    description="Budget:",
+    continuous_update=False,
+    layout=widgets.Layout(width="500px")
+)
+
+rating_box = widgets.FloatSlider(
+    value=4.0,
+    min=3.0,
+    max=5.0,
+    step=0.1,
+    description="Rating:",
+    continuous_update=False,
+    layout=widgets.Layout(width="500px")
+)
+
+button = widgets.Button(
+    description="🤖 GET AI RECOMMENDATIONS",
+    button_style="success",
+    layout=widgets.Layout(width="300px", height="45px")
+)
+
+output = widgets.Output()
+
+# ---------------------------------------------------------------
+# 4. RECOMMENDATION ENGINE
+# ---------------------------------------------------------------
+
+def recommend_products(_):
+
+    with output:
+        clear_output()
+
+        interests = list(interest_box.value)
+        selected_category = category_box.value
+        max_budget = budget_box.value
+        min_rating = rating_box.value
+
+        if not interests:
+            print("⚠️ Please select at least one interest.")
+            return
+
+        # Convert interests into search profile
+        profile = " ".join(interests).lower()
+
+        profile_vector = vectorizer.transform([profile])
+
+        scores = cosine_similarity(
+            profile_vector,
+            tfidf_matrix
+        )[0]
+
+        result = products.copy()
+
+        result["AI Score"] = scores * 100
+
+        # -------------------------------------------------------
+        # Category filter
+        # -------------------------------------------------------
+
+        if selected_category != "All":
+            result = result[
+                result["Category"] == selected_category
+            ]
+
+        # -------------------------------------------------------
+        # Budget filter
+        # -------------------------------------------------------
+
+        result = result[
+            result["Price"] <= max_budget
+        ]
+
+        # -------------------------------------------------------
+        # Rating filter
+        # -------------------------------------------------------
+
+        result = result[
+            result["Rating"] >= min_rating
+        ]
+
+        if result.empty:
+            print("❌ No products match your filters.")
+            print("\nTry increasing the budget or lowering the rating.")
+            return
+
+        # -------------------------------------------------------
+        # Final recommendation score
+        # -------------------------------------------------------
+
+        result["Final Score"] = (
+            result["AI Score"] * 0.70
+            + (result["Rating"] / 5 * 100) * 0.30
+        )
+
+        result = result.sort_values(
+            "Final Score",
+            ascending=False
+        ).head(5)
+
+        # -------------------------------------------------------
+        # Display
+        # -------------------------------------------------------
+
+        print("=" * 65)
+        print("🎯 YOUR PERSONALIZED AI RECOMMENDATIONS")
+        print("=" * 65)
+
+        print(f"\n👤 Interests: {', '.join(interests)}")
+        print(f"💰 Maximum Budget: Rs. {max_budget:,}")
+        print(f"⭐ Minimum Rating: {min_rating}")
+
+        print("\n" + "-" * 65)
+
+        for rank, (_, row) in enumerate(
+            result.iterrows(), 1
+        ):
+
+            print(f"\n🏆 #{rank}  {row['Product']}")
+            print(f"   📂 Category: {row['Category']}")
+            print(f"   💰 Price: Rs. {row['Price']:,}")
+            print(f"   ⭐ Rating: {row['Rating']}/5")
+            print(f"   🤖 AI Match: {row['AI Score']:.1f}%")
+            print(f"   🎯 Recommendation Score: "
+                  f"{row['Final Score']:.1f}%")
+
+        # -------------------------------------------------------
+        # Table
+        # -------------------------------------------------------
+
+        print("\n" + "=" * 65)
+        print("📊 RECOMMENDATION TABLE")
+        print("=" * 65)
+
+        table = result[
+            ["Product", "Category", "Price",
+             "Rating", "Final Score"]
+        ].copy()
+
+        table["Final Score"] = table[
+            "Final Score"
+        ].round(1)
+
+        display(table.reset_index(drop=True))
+
+        # -------------------------------------------------------
+        # Save recommendations
+        # -------------------------------------------------------
+
+        save_file = "AI_Product_Recommendations.csv"
+
+        table.to_csv(
+            save_file,
+            index=False
+        )
+
+        print(f"\n💾 Saved: {save_file}")
+
+# ---------------------------------------------------------------
+# 5. BUTTON EVENT
+# ---------------------------------------------------------------
+
+button.on_click(recommend_products)
+
+# ---------------------------------------------------------------
+# 6. SHOW INTERFACE
+# ---------------------------------------------------------------
+
+display(
+    widgets.HTML(
+        "<h2>🛒 AI E-Commerce Recommendation System</h2>"
+        "<p>Select your interests and preferences.</p>"
+    )
+)
+
+display(interest_box)
+display(category_box)
+display(budget_box)
+display(rating_box)
+display(button)
+display(output)
+
+print("\n✅ System ready!")
+print("Select your interests and click the recommendation button.")
